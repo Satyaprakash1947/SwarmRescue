@@ -8,8 +8,10 @@ from dotenv import load_dotenv
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 ENV_PATH = BACKEND_DIR / ".env"
 
-# Load backend/.env if present; never print or expose secret values.
-load_dotenv(dotenv_path=ENV_PATH, override=False)
+# Load backend/.env if present (override=True ensures updated .env takes precedence locally;
+# in Cloud Run, backend/.env is excluded via .dockerignore so Secret Manager env vars apply).
+if ENV_PATH.exists():
+    load_dotenv(dotenv_path=ENV_PATH, override=True)
 
 
 @dataclass(frozen=True)

@@ -11,12 +11,14 @@ __pycache__/
 .venv/
 venv/
 .pytest_cache/
+local_fallback_store/
 
 # Node / Frontend
 node_modules/
 dist/
 build/
 .vite/
+*.tsbuildinfo
 
 # IDE / OS
 .vscode/

@@ -1,0 +1,28 @@
+# Secrets & Environment files (NEVER bake into container image)
+.env
+.env.*
+backend/.env
+backend/.env.*
+*.pem
+*.json
+!frontend/package.json
+!frontend/package-lock.json
+!frontend/tsconfig.json
+!frontend/tsconfig.app.json
+
+# Git & Docs
+.git
+.gitignore
+README.md
+DEPLOYMENT.md
+DEMO_SCRIPT.md
+ARCHITECTURE.md
+
+# Build / Cache / Local runtime artifacts
+**/__pycache__
+**/.pytest_cache
+**/venv
+**/.venv
+backend/local_fallback_store
+frontend/node_modules
+frontend/dist

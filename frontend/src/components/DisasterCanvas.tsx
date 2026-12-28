@@ -1,137 +1,303 @@
-import { useEffect, useRef } from "react";
-import type { SimState } from "../types";
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { Crosshair, Eye, Maximize2, RotateCcw, ZoomIn, ZoomOut } from "lucide-react";
+import type { EvidenceObservation, SimState } from "../types";
 
 interface Props {
   sim: SimState;
+  selectedRobotId: string | null;
+  highlightedEvidence: EvidenceObservation | null;
   onCellClick?: (x: number, y: number) => void;
 }
 
-const CELL_SIZE = 28;
+export interface DisasterCanvasHandle {
+  capturePngDataUrl: () => string | null;
+}
+
+const BASE_CELL = 28;
 const ROBOT_COLORS: Record<string, string> = {
-  "SR-01": "#38bdf8",
-  "SR-02": "#34d399",
-  "SR-03": "#a78bfa",
+  "SR-01": "#22D3EE",
+  "SR-02": "#22C55E",
+  "SR-03": "#A855F7",
 };
 
-export default function DisasterCanvas({ sim, onCellClick }: Props) {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+const DisasterCanvas = forwardRef<DisasterCanvasHandle, Props>(
+  ({ sim, selectedRobotId, highlightedEvidence, onCellClick }, ref) => {
+    const canvasRef = useRef<HTMLCanvasElement | null>(null);
+    const containerRef = useRef<HTMLDivElement | null>(null);
 
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
+    const [zoom, setZoom] = useState(1);
+    const [pan, setPan] = useState({ x: 0, y: 0 });
+    const [followRobot, setFollowRobot] = useState(false);
+    const [showLidar, setShowLidar] = useState(true);
+    const [showGrid, setShowGrid] = useState(true);
+    const [showPaths, setShowPaths] = useState(true);
+    const [showExplored, setShowExplored] = useState(true);
+    const [showHazards, setShowHazards] = useState(true);
+    const draggingRef = useRef<{ active: boolean; sx: number; sy: number }>({
+      active: false,
+      sx: 0,
+      sy: 0,
+    });
 
-    const w = sim.width * CELL_SIZE;
-    const h = sim.height * CELL_SIZE;
-    ctx.clearRect(0, 0, w, h);
+    useImperativeHandle(ref, () => ({
+      capturePngDataUrl: () => canvasRef.current?.toDataURL("image/png") ?? null,
+    }));
 
-    // 1. Occupancy grid
-    for (let y = 0; y < sim.height; y++) {
-      for (let x = 0; x < sim.width; x++) {
-        const cell = sim.known_grid[y]?.[x] ?? -1;
-        if (cell === -1) ctx.fillStyle = "#0f172a"; // UNKNOWN
-        else if (cell === 0) ctx.fillStyle = "#1e293b"; // FREE
-        else if (cell === 1) ctx.fillStyle = "#475569"; // OBSTACLE
-        else if (cell === 2) ctx.fillStyle = "#dc2626"; // DYNAMIC_OBSTACLE
-        else if (cell === 3) ctx.fillStyle = "#0e7490"; // BASE
-
-        ctx.fillRect(x * CELL_SIZE, y * CELL_SIZE, CELL_SIZE, CELL_SIZE);
-        ctx.strokeStyle = "#0b111b";
-        ctx.lineWidth = 1;
-        ctx.strokeRect(x * CELL_SIZE, y * CELL_SIZE, CELL_SIZE, CELL_SIZE);
-      }
-    }
-
-    // 2. Simulated LiDAR rays
-    for (const robot of sim.robots) {
-      const color = ROBOT_COLORS[robot.robot_id] ?? "#38bdf8";
-      ctx.strokeStyle = `${color}44`;
-      ctx.lineWidth = 1;
-      for (const ray of robot.lidar_rays) {
-        ctx.beginPath();
-        ctx.moveTo((ray.x1 + 0.5) * CELL_SIZE, (ray.y1 + 0.5) * CELL_SIZE);
-        ctx.lineTo((ray.x2 + 0.5) * CELL_SIZE, (ray.y2 + 0.5) * CELL_SIZE);
-        ctx.stroke();
-      }
-    }
-
-    // 3. A* Planned Paths
-    for (const robot of sim.robots) {
-      if (robot.path.length < 2) continue;
-      ctx.save();
-      ctx.strokeStyle = ROBOT_COLORS[robot.robot_id] ?? "#38bdf8";
-      ctx.lineWidth = 2;
-      ctx.setLineDash([4, 4]);
-      ctx.beginPath();
-      robot.path.forEach(([px, py], idx) => {
-        const cx = (px + 0.5) * CELL_SIZE;
-        const cy = (py + 0.5) * CELL_SIZE;
-        if (idx === 0) ctx.moveTo(cx, cy);
-        else ctx.lineTo(cx, cy);
+    useEffect(() => {
+      if (!followRobot || !selectedRobotId) return;
+      const robot = sim.robots.find((r) => r.robot_id === selectedRobotId);
+      if (!robot) return;
+      const centerW = (sim.width * BASE_CELL) / 2;
+      const centerH = (sim.height * BASE_CELL) / 2;
+      setPan({
+        x: centerW - (robot.x + 0.5) * BASE_CELL * zoom,
+        y: centerH - (robot.y + 0.5) * BASE_CELL * zoom,
       });
-      ctx.stroke();
-      ctx.restore();
-    }
+    }, [followRobot, selectedRobotId, sim.robots, sim.width, sim.height, zoom]);
 
-    // 4. Survivors
-    for (const surv of sim.survivors) {
-      const cx = (surv.x + 0.5) * CELL_SIZE;
-      const cy = (surv.y + 0.5) * CELL_SIZE;
-      ctx.beginPath();
-      ctx.arc(cx, cy, 8, 0, Math.PI * 2);
-      if (surv.status === "ASSISTED") ctx.fillStyle = "#10b981";
-      else if (surv.status === "DETECTED") ctx.fillStyle = "#f59e0b";
-      else ctx.fillStyle = "#64748b44";
-      ctx.fill();
-      ctx.strokeStyle = surv.status === "UNDETECTED" ? "#94a3b855" : "#fff";
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-    }
+    useEffect(() => {
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
 
-    // 5. Three independent robots
-    for (const robot of sim.robots) {
-      const cx = (robot.x + 0.5) * CELL_SIZE;
-      const cy = (robot.y + 0.5) * CELL_SIZE;
-      const color = ROBOT_COLORS[robot.robot_id] ?? "#38bdf8";
+      const w = sim.width * BASE_CELL;
+      const h = sim.height * BASE_CELL;
+      ctx.clearRect(0, 0, w, h);
+      ctx.save();
+      ctx.translate(pan.x, pan.y);
+      ctx.scale(zoom, zoom);
 
-      ctx.beginPath();
-      ctx.arc(cx, cy, 9, 0, Math.PI * 2);
-      ctx.fillStyle = robot.status === "OFFLINE" ? "#64748b" : color;
-      ctx.fill();
-      ctx.strokeStyle = "#0b111b";
-      ctx.lineWidth = 2;
-      ctx.stroke();
+      // 1. Occupancy grid & fog of war
+      for (let y = 0; y < sim.height; y++) {
+        for (let x = 0; x < sim.width; x++) {
+          const cell = sim.known_grid[y]?.[x] ?? -1;
+          if (cell === -1) ctx.fillStyle = "#070D18";
+          else if (cell === 0) ctx.fillStyle = showExplored ? "#152238" : "#0B1322";
+          else if (cell === 1) ctx.fillStyle = "#475569";
+          else if (cell === 2) ctx.fillStyle = "#DC2626";
+          else if (cell === 3) ctx.fillStyle = "#0E7490";
 
-      ctx.fillStyle = "#f8fafc";
+          ctx.fillRect(x * BASE_CELL, y * BASE_CELL, BASE_CELL, BASE_CELL);
+          if (showGrid) {
+            ctx.strokeStyle = "#1E293B";
+            ctx.lineWidth = 0.7;
+            ctx.strokeRect(x * BASE_CELL, y * BASE_CELL, BASE_CELL, BASE_CELL);
+          }
+        }
+      }
+
+      // Base label
+      ctx.fillStyle = "#22D3EE";
       ctx.font = "bold 9px Inter, sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText(robot.robot_id, cx, cy - 12);
+      ctx.fillText("BASE", 1.5 * BASE_CELL, 1.65 * BASE_CELL);
+
+      // 2. Hazard overlay (only within explored cells)
+      if (showHazards) {
+        for (const hz of sim.hazard_zones) {
+          if ((sim.known_grid[hz.y]?.[hz.x] ?? -1) === -1) continue;
+          const cx = (hz.x + 0.5) * BASE_CELL;
+          const cy = (hz.y + 0.5) * BASE_CELL;
+          const grad = ctx.createRadialGradient(cx, cy, 4, cx, cy, BASE_CELL * 2.5);
+          grad.addColorStop(0, "rgba(245, 158, 11, 0.35)");
+          grad.addColorStop(1, "rgba(245, 158, 11, 0)");
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(cx, cy, BASE_CELL * 2.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // 3. Animated LiDAR rays
+      if (showLidar) {
+        for (const robot of sim.robots) {
+          if (!robot.connected) continue;
+          const color = ROBOT_COLORS[robot.robot_id] ?? "#22D3EE";
+          ctx.strokeStyle = `${color}38`;
+          ctx.lineWidth = 1;
+          for (const ray of robot.lidar_rays) {
+            ctx.beginPath();
+            ctx.moveTo((ray.x1 + 0.5) * BASE_CELL, (ray.y1 + 0.5) * BASE_CELL);
+            ctx.lineTo((ray.x2 + 0.5) * BASE_CELL, (ray.y2 + 0.5) * BASE_CELL);
+            ctx.stroke();
+          }
+        }
+      }
+
+      // 4. Planned A* routes
+      if (showPaths) {
+        for (const robot of sim.robots) {
+          if (robot.path.length < 2) continue;
+          ctx.save();
+          ctx.strokeStyle = ROBOT_COLORS[robot.robot_id] ?? "#22D3EE";
+          ctx.lineWidth = 2;
+          ctx.setLineDash([5, 4]);
+          ctx.beginPath();
+          robot.path.forEach(([px, py], idx) => {
+            const cx = (px + 0.5) * BASE_CELL;
+            const cy = (py + 0.5) * BASE_CELL;
+            if (idx === 0) ctx.moveTo(cx, cy);
+            else ctx.lineTo(cx, cy);
+          });
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      // 5. Detected / Assisted Survivors
+      for (const surv of sim.survivors) {
+        const cx = (surv.x + 0.5) * BASE_CELL;
+        const cy = (surv.y + 0.5) * BASE_CELL;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 8, 0, Math.PI * 2);
+        ctx.fillStyle = surv.status === "ASSISTED" ? "#22C55E" : "#F59E0B";
+        ctx.fill();
+        ctx.strokeStyle = "#FFFFFF";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.fillStyle = "#F8FAFC";
+        ctx.font = "bold 9px Inter, sans-serif";
+        ctx.fillText(surv.survivor_id, cx, cy + 18);
+      }
+
+      // 6. Highlighted evidence location
+      if (highlightedEvidence) {
+        const [ex, ey] = highlightedEvidence.coordinates;
+        const cx = (ex + 0.5) * BASE_CELL;
+        const cy = (ey + 0.5) * BASE_CELL;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 14, 0, Math.PI * 2);
+        ctx.strokeStyle = "#EF4444";
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+        ctx.fillStyle = "#FECACA";
+        ctx.font = "bold 10px Inter, sans-serif";
+        ctx.fillText(highlightedEvidence.report_id, cx, cy - 16);
+      }
+
+      // 7. Robots
+      for (const robot of sim.robots) {
+        const cx = (robot.x + 0.5) * BASE_CELL;
+        const cy = (robot.y + 0.5) * BASE_CELL;
+        const color = ROBOT_COLORS[robot.robot_id] ?? "#22D3EE";
+        const isSel = selectedRobotId === robot.robot_id;
+
+        if (isSel) {
+          ctx.beginPath();
+          ctx.arc(cx, cy, 14, 0, Math.PI * 2);
+          ctx.strokeStyle = "#FFFFFF";
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, 9, 0, Math.PI * 2);
+        ctx.fillStyle = robot.connected ? color : "#64748B";
+        ctx.fill();
+        ctx.strokeStyle = "#070D18";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.fillStyle = "#F8FAFC";
+        ctx.font = "bold 9px Inter, sans-serif";
+        ctx.fillText(robot.robot_id, cx, cy - 12);
+      }
+
+      ctx.restore();
+    }, [sim, selectedRobotId, highlightedEvidence, zoom, pan, showLidar, showGrid, showPaths, showExplored, showHazards]);
+
+    function handleCanvasClick(e: React.MouseEvent<HTMLCanvasElement>) {
+      if (!onCellClick || !canvasRef.current) return;
+      const rect = canvasRef.current.getBoundingClientRect();
+      const scaleX = canvasRef.current.width / rect.width;
+      const scaleY = canvasRef.current.height / rect.height;
+      const px = (e.clientX - rect.left) * scaleX;
+      const py = (e.clientY - rect.top) * scaleY;
+      const gx = Math.floor((px - pan.x) / (BASE_CELL * zoom));
+      const gy = Math.floor((py - pan.y) / (BASE_CELL * zoom));
+      if (gx >= 0 && gx < sim.width && gy >= 0 && gy < sim.height) {
+        onCellClick(gx, gy);
+      }
     }
-  }, [sim]);
 
-  function handleClick(e: React.MouseEvent<HTMLCanvasElement>) {
-    if (!onCellClick || !canvasRef.current) return;
-    const rect = canvasRef.current.getBoundingClientRect();
-    const x = Math.floor((e.clientX - rect.left) / CELL_SIZE);
-    const y = Math.floor((e.clientY - rect.top) / CELL_SIZE);
-    onCellClick(x, y);
+    return (
+      <div ref={containerRef} className="panel" style={{ padding: 12, display: "flex", flexDirection: "column", gap: 8 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
+          <strong style={{ fontSize: 13 }}>2D DISASTER SIMULATION MAP</strong>
+          <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
+            <button className="btn" onClick={() => setZoom((z) => Math.min(2.2, +(z + 0.2).toFixed(1)))} title="Zoom In">
+              <ZoomIn size={13} />
+            </button>
+            <button className="btn" onClick={() => setZoom((z) => Math.max(0.7, +(z - 0.2).toFixed(1)))} title="Zoom Out">
+              <ZoomOut size={13} />
+            </button>
+            <button className="btn" onClick={() => { setZoom(1); setPan({ x: 0, y: 0 }); setFollowRobot(false); }} title="Reset Camera">
+              <RotateCcw size={13} />
+            </button>
+            <button className={`btn ${followRobot ? "btn-primary" : ""}`} onClick={() => setFollowRobot((v) => !v)} title="Follow Selected Robot">
+              <Crosshair size={13} /> Follow
+            </button>
+            <button className={`btn ${showLidar ? "btn-primary" : ""}`} onClick={() => setShowLidar((v) => !v)}>
+              <Eye size={13} /> LiDAR
+            </button>
+            <button className={`btn ${showPaths ? "btn-primary" : ""}`} onClick={() => setShowPaths((v) => !v)}>
+              Paths
+            </button>
+            <button className={`btn ${showGrid ? "btn-primary" : ""}`} onClick={() => setShowGrid((v) => !v)}>
+              Grid
+            </button>
+            <button className={`btn ${showExplored ? "btn-primary" : ""}`} onClick={() => setShowExplored((v) => !v)}>
+              Explored
+            </button>
+            <button className={`btn ${showHazards ? "btn-primary" : ""}`} onClick={() => setShowHazards((v) => !v)}>
+              Hazards
+            </button>
+            <button className="btn" onClick={() => containerRef.current?.requestFullscreen?.()} title="Fullscreen Map">
+              <Maximize2 size={13} />
+            </button>
+          </div>
+        </div>
+
+        <canvas
+          ref={canvasRef}
+          width={sim.width * BASE_CELL}
+          height={sim.height * BASE_CELL}
+          onClick={handleCanvasClick}
+          onMouseDown={(e) => {
+            if (e.button === 1 || e.shiftKey) {
+              draggingRef.current = { active: true, sx: e.clientX - pan.x, sy: e.clientY - pan.y };
+            }
+          }}
+          onMouseMove={(e) => {
+            if (draggingRef.current.active) {
+              setPan({ x: e.clientX - draggingRef.current.sx, y: e.clientY - draggingRef.current.sy });
+            }
+          }}
+          onMouseUp={() => { draggingRef.current.active = false; }}
+          style={{
+            width: "100%",
+            height: "auto",
+            borderRadius: 6,
+            border: "1px solid #243247",
+            cursor: "crosshair",
+            background: "#070D18",
+          }}
+        />
+
+        <div style={{ display: "flex", gap: 12, flexWrap: "wrap", fontSize: 11, color: "#94a3b8" }}>
+          <span><strong style={{ color: "#22D3EE" }}>●</strong> SR-01 Scout</span>
+          <span><strong style={{ color: "#22C55E" }}>●</strong> SR-02 Medic</span>
+          <span><strong style={{ color: "#A855F7" }}>●</strong> SR-03 Relay</span>
+          <span><strong style={{ color: "#F59E0B" }}>●</strong> Survivor Detected</span>
+          <span><strong style={{ color: "#DC2626" }}>■</strong> Dynamic Debris</span>
+          <span><strong style={{ color: "#475569" }}>■</strong> Wall/Rubble</span>
+          <span>Click cell: spawn debris · Shift+Drag: pan</span>
+        </div>
+      </div>
+    );
   }
+);
 
-  return (
-    <canvas
-      ref={canvasRef}
-      width={sim.width * CELL_SIZE}
-      height={sim.height * CELL_SIZE}
-      onClick={handleClick}
-      title="Click any free cell to spawn dynamic debris"
-      style={{
-        borderRadius: 8,
-        border: "1px solid #2b4162",
-        cursor: "crosshair",
-        maxWidth: "100%",
-        height: "auto",
-      }}
-    />
-  );
-}
+DisasterCanvas.displayName = "DisasterCanvas";
+export default DisasterCanvas;
