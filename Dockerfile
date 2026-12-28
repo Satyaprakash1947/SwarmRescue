@@ -14,8 +14,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PORT=8080 \
     STATIC_FILES_DIR=/app/static \
-    GCP_PROJECT_ID=gen-lang-client-0051684219 \
-    GCP_PROJECT_NUMBER=367973581718 \
+    GCP_PROJECT_ID=gemini-sprints26hyd-1344 \
+    GCP_PROJECT_NUMBER=444538962032 \
     GEMINI_MODEL=gemini-helium
 
 COPY backend/requirements.txt ./requirements.txt

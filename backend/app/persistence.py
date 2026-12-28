@@ -20,7 +20,7 @@ class MissionPersistence:
     when ADC or Firestore is not configured/reachable.
     """
 
-    def __init__(self, project_id: str = "gen-lang-client-0051684219", local_dir: Path | None = None) -> None:
+    def __init__(self, project_id: str = "gemini-sprints26hyd-1344", local_dir: Path | None = None) -> None:
         self.project_id = project_id
         self.mode: str = "LOCAL_FALLBACK"
         self.status_detail: str = "Uninitialized"

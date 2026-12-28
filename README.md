@@ -31,7 +31,7 @@ flowchart LR
         Persist["MissionPersistence\n(Firestore / LOCAL_FALLBACK)"]
     end
 
-    subgraph GCP["Google Cloud (gen-lang-client-0051684219)"]
+    subgraph GCP["Google Cloud (gemini-sprints26hyd-1344)"]
         Gemini["Gemini API\n(gemini-helium)"]
         FS["Cloud Firestore\n(ADC)"]
         CR["Cloud Run +\nSecret Manager"]
@@ -92,7 +92,7 @@ Open `http://localhost:5173`.
 | `GEMINI_API_KEY` | Gemini API key (never committed or logged) | *Required* |
 | `GEMINI_MODEL` | Organizer-specified Gemini model ID | `gemini-helium` |
 | `GEMINI_USE_ENTERPRISE` | Set `true` when using Vertex/Agent Platform Express Mode with `aiplatform.googleapis.com` enabled | `false` |
-| `GCP_PROJECT_ID` | Google Cloud project ID for Firestore | `gen-lang-client-0051684219` |
+| `GCP_PROJECT_ID` | Google Cloud project ID for Firestore | `gemini-sprints26hyd-1344` |
 | `PORT` | HTTP listen port in container mode | `8080` |
 
 ## 9. Key API Endpoints

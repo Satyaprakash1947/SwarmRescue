@@ -1,8 +1,8 @@
 # SwarmRescue — Cloud Run, Firestore & Secret Manager Deployment Guide
 
 Target Project:
-- **Project ID:** `gen-lang-client-0051684219`
-- **Project Number:** `367973581718`
+- **Project ID:** `gemini-sprints26hyd-1344`
+- **Project Number:** `444538962032`
 
 > **Important:** Per Google Cloud CLI operational safety rules, validate leaf-level command syntax with `gcloud help <command>` on your deployment workstation before executing state-changing commands, and only enable paid APIs or deploy after explicit authorization.
 
@@ -28,7 +28,7 @@ After installing the [Google Cloud SDK](https://cloud.google.com/sdk/docs/instal
 ```bash
 gcloud auth login
 gcloud auth application-default login
-gcloud config set project gen-lang-client-0051684219
+gcloud config set project gemini-sprints26hyd-1344
 
 gcloud help services enable
 gcloud help secrets create
@@ -51,14 +51,14 @@ gcloud help run deploy
 ```bash
 # Verify active account, billing, and enabled services (read-only):
 gcloud auth list
-gcloud billing projects describe gen-lang-client-0051684219
-gcloud services list --enabled --project=gen-lang-client-0051684219
+gcloud billing projects describe gemini-sprints26hyd-1344
+gcloud services list --enabled --project=gemini-sprints26hyd-1344
 
 # Validate Cloud Run service configuration without serving traffic (if supported by your SDK version):
 gcloud run deploy swarmrescue \
   --source=. \
   --region=asia-south1 \
-  --project=gen-lang-client-0051684219 \
+  --project=gemini-sprints26hyd-1344 \
   --validate-only
 ```
 
@@ -71,34 +71,34 @@ gcloud services enable \
   artifactregistry.googleapis.com \
   secretmanager.googleapis.com \
   firestore.googleapis.com \
-  --project=gen-lang-client-0051684219
+  --project=gemini-sprints26hyd-1344
 
 # 2. Create Firestore Native database (if not yet provisioned)
 gcloud firestore databases create \
   --location=asia-south1 \
-  --project=gen-lang-client-0051684219
+  --project=gemini-sprints26hyd-1344
 
 # 3. Store GEMINI_API_KEY in Secret Manager (never in source or image)
 printf "%s" "$GEMINI_API_KEY" | gcloud secrets create swarmrescue-gemini-key \
   --data-file=- \
   --replication-policy=automatic \
-  --project=gen-lang-client-0051684219
+  --project=gemini-sprints26hyd-1344
 
 # 4. Grant Secret Accessor to the runtime service account
 gcloud secrets add-iam-policy-binding swarmrescue-gemini-key \
-  --member="serviceAccount:367973581718-compute@developer.gserviceaccount.com" \
+  --member="serviceAccount:444538962032-compute@developer.gserviceaccount.com" \
   --role="roles/secretmanager.secretAccessor" \
-  --project=gen-lang-client-0051684219
+  --project=gemini-sprints26hyd-1344
 
 # 5. Deploy SwarmRescue to Cloud Run (session affinity preserves in-memory grid state per tab)
 gcloud run deploy swarmrescue \
   --source=. \
   --region=asia-south1 \
-  --project=gen-lang-client-0051684219 \
+  --project=gemini-sprints26hyd-1344 \
   --port=8080 \
   --session-affinity \
   --max-instances=2 \
-  --set-env-vars="GEMINI_MODEL=gemini-helium,GCP_PROJECT_ID=gen-lang-client-0051684219,GCP_PROJECT_NUMBER=367973581718" \
+  --set-env-vars="GEMINI_MODEL=gemini-helium,GCP_PROJECT_ID=gemini-sprints26hyd-1344,GCP_PROJECT_NUMBER=444538962032" \
   --set-secrets="GEMINI_API_KEY=swarmrescue-gemini-key:latest" \
   --no-invoker-iam-check
 ```

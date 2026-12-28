@@ -29,10 +29,12 @@ class Settings:
 
 def get_settings() -> Settings:
     """Return validated application settings without exposing credentials."""
+    if ENV_PATH.exists():
+        load_dotenv(dotenv_path=ENV_PATH, override=True)
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
     model = os.getenv("GEMINI_MODEL", "gemini-helium").strip() or "gemini-helium"
-    project_id = os.getenv("GCP_PROJECT_ID", "gen-lang-client-0051684219").strip()
-    project_number = os.getenv("GCP_PROJECT_NUMBER", "367973581718").strip()
+    project_id = os.getenv("GCP_PROJECT_ID", "gemini-sprints26hyd-1344").strip()
+    project_number = os.getenv("GCP_PROJECT_NUMBER", "444538962032").strip()
     return Settings(
         gemini_api_key=api_key,
         gemini_model=model,

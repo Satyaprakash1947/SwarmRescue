@@ -104,8 +104,8 @@ def test_gemini_failure_does_not_break_simulation_and_redacts_key() -> None:
     bad_settings = Settings(
         gemini_api_key="AQ.FakeSecretKeyShouldBeRedacted12345",
         gemini_model="gemini-helium",
-        gcp_project_id="gen-lang-client-0051684219",
-        gcp_project_number="367973581718",
+        gcp_project_id="gemini-sprints26hyd-1344",
+        gcp_project_number="444538962032",
     )
     try:
         generate_advanced_intelligence(sim, bad_settings, force=True)

@@ -18,7 +18,7 @@
    - Uses `google-genai` (`client.aio.models.generate_content`) with `HttpRetryOptions(attempts=1)` + controlled 3-attempt exponential backoff, `ThinkingLevel.MINIMAL` for low-latency `gemini-helium` structured JSON/tool execution, `asyncio.Lock` overlap prevention, cooldown caching, and regex credential redaction.
 
 6. **`backend/app/persistence.py` — Cloud Firestore + Explicit Local Fallback**
-   - Writes session metadata, evidence reports, mission proposals, human decisions, Gemini analyses, and 10-tick analytics snapshots to `swarmrescue_sessions/{session_id}/...` on project `gen-lang-client-0051684219` via ADC, degrading gracefully to `LOCAL_FALLBACK` JSON files if Firestore is unreachable.
+   - Writes session metadata, evidence reports, mission proposals, human decisions, Gemini analyses, and 10-tick analytics snapshots to `swarmrescue_sessions/{session_id}/...` on project `gemini-sprints26hyd-1344` via ADC, degrading gracefully to `LOCAL_FALLBACK` JSON files if Firestore is unreachable.
 
 7. **`frontend/src/` — Industrial Robotics Command Center**
    - Per-tab `X-Session-ID` isolation, aligned `80s` `AbortController` timeout with live elapsed seconds + Cancel/Retry controls, interactive 2D Canvas, 4-tab Gemini Intelligence panel, Recharts live telemetry analytics, and an 11-stage Guided Presentation Mode.
