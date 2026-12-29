@@ -1,6 +1,7 @@
 # SwarmRescue — AI-Assisted Multi-Robot Disaster Rescue Coordination
 
 > **Google Gemini 4 Sprints — Hyderabad Buildathon**
+> **Live Cloud Run Demo:** https://swarmrescue-444538962032.asia-south1.run.app
 > **Explicit Simulation Label:** `SYNTHETIC_SIMULATION` — All robot positions, LiDAR scans, thermal/gas/acoustic readings, and survivor signals are synthetically simulated in 2D. All Gemini API calls use the real `google-genai` SDK (`gemini-helium`) with zero fabricated AI responses.
 
 ---
